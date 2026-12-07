@@ -12,12 +12,15 @@ import * as categories from './views/categories.js';
 import * as recurring from './views/recurring.js';
 import * as shopping from './views/shopping.js';
 import * as settings from './views/settings.js';
+import * as inboxView from './views/inbox.js';
+import { refreshInbox } from './bac.js';
 
 const routes = {
   '': home, movimientos: movements, analisis: analysis, mas: more,
   cuentas: accounts, categorias: categories, pagos: recurring, compras: shopping, ajustes: settings,
+  bandeja: inboxView,
 };
-const tabOf = { cuentas: 'mas', categorias: 'mas', pagos: 'mas', compras: 'mas', ajustes: 'mas' };
+const tabOf = { cuentas: 'mas', categorias: 'mas', pagos: 'mas', compras: 'mas', ajustes: 'mas', bandeja: '' };
 
 const main = document.getElementById('view');
 let lastRoute = null;
@@ -71,6 +74,10 @@ async function start() {
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const atHome = location.hash === '' || location.hash === '#/';
   if (installed && atHome && data.settings.launchQuickAdd !== false) openQuickAdd();
+
+  // Revisar alertas de BAC al abrir y cada vez que la app vuelve a primer plano.
+  refreshInbox(true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshInbox(); });
 
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

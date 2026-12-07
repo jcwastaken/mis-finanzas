@@ -27,8 +27,10 @@ export function openQuickAdd(o = {}) {
   } else {
     next = {
       base: {}, type: o.type || 'expense', amountStr: numStr(o.amount), currency: o.currency || 'HNL', rate: null,
-      categoryId: o.categoryId || null, accountId: o.accountId || defAcc, toAccountId: o.toAccountId || null,
-      date: today(), note: o.note || '', recurringId: o.recurringId, shoppingId: o.shoppingId,
+      // Si quien abre el registro pasa accountId (aunque sea null, como una tarjeta desconocida), no se adivina.
+      categoryId: o.categoryId || null, accountId: 'accountId' in o ? o.accountId : defAcc, toAccountId: o.toAccountId || null,
+      date: o.date || today(), note: o.note || '', recurringId: o.recurringId, shoppingId: o.shoppingId,
+      hint: o.hint || '', bacId: o.bacId, onSaved: o.onSaved,
     };
   }
   openSheet('', { onClose: () => { s = null; } });
@@ -94,6 +96,7 @@ function view() {
       ${chip('qaDate', t, 'Hoy', s.date === t)}${chip('qaDate', y, 'Ayer', s.date === y)}
       <label class="chip ${otherDate ? 'sel' : ''}">📅 ${otherDate ? shortDate(s.date) : 'Otra fecha'}<input type="date" id="qa-date" value="${s.date}" max="${addDays(t, 366)}"></label>
     </div>
+    ${s.hint ? `<p class="hint">💡 ${esc(s.hint)}</p>` : ''}
     <input class="qa-note" id="qa-note" placeholder="Nota (opcional): ej. almuerzo con amigos" value="${esc(s.note)}" maxlength="80" autocomplete="off">
     <div class="keypad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']
       .map((k) => `<button data-action="qaKey" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>
@@ -156,9 +159,11 @@ async function saveTx() {
   else { delete tx.origAmount; delete tx.origCurrency; delete tx.rate; }
   if (!tx.createdAt) tx.createdAt = new Date().toISOString();
   if (st.recurringId) tx.recurringId = st.recurringId;
+  if (st.bacId) tx.bacId = st.bacId;
 
   closeSheet();
   await save('transactions', tx);
+  if (st.onSaved) await st.onSaved(tx);
   if (st.recurringId) {
     const rec = data.recurring.find((x) => x.id === st.recurringId);
     if (rec) await save('recurring', { ...rec, nextDate: advance(rec) });

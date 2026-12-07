@@ -2,8 +2,9 @@
 import { data, setSetting, exportData, importData, resetAll } from '../store.js';
 import { money0 } from '../format.js';
 import { today, shortDate } from '../dates.js';
-import { on, onForm, toast } from '../ui.js';
+import { on, onForm, toast, esc } from '../ui.js';
 import { subHeader } from '../components.js';
+import { testConnection, refreshInbox } from '../bac.js';
 
 export function render() {
   const lb = data.settings.lastBackup;
@@ -23,6 +24,21 @@ export function render() {
         <span class="switch ${data.settings.launchQuickAdd !== false ? 'on' : ''}" aria-hidden="true"></span>
       </button>
     </section>
+
+    <form data-form="bac" class="card form">
+      <h2>🏦 Conexión con BAC (Gmail)</h2>
+      <p class="muted small">Con esto, cada compra o transferencia que BAC te avisa por correo aparece en <b>Por confirmar</b>.
+        Primero instala el script siguiendo <a class="link" href="https://github.com/jcwastaken/mis-finanzas/blob/main/apps-script/README.md" target="_blank" rel="noopener">esta guía</a> (10 minutos, una sola vez).</p>
+      <label>URL de la aplicación web del script<input name="bacUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(data.settings.bacUrl || '')}"></label>
+      <label>Clave secreta<input name="bacKey" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(data.settings.bacKey || '')}"></label>
+      <div class="form-actions">
+        ${data.settings.bacUrl ? '<button type="button" class="btn danger" data-action="bacDisconnect">Desconectar</button>' : ''}
+        <button class="btn primary">Guardar y probar</button>
+      </div>
+      ${Object.keys(data.settings.cardMap || {}).length || Object.keys(data.settings.merchantRules || {}).length
+        ? `<p class="muted small">La app recuerda ${Object.keys(data.settings.cardMap || {}).length} tarjetas/cuentas y ${Object.keys(data.settings.merchantRules || {}).length} comercios.
+            <button type="button" class="link" data-action="bacForget">Olvidar</button></p>` : ''}
+    </form>
 
     <section class="card form">
       <h2>Respaldo</h2>
@@ -53,6 +69,22 @@ onForm({
     if (rate > 0) await setSetting('usdRate', rate);
     if (small > 0) await setSetting('smallExpense', small);
     toast(`Guardado · gastos hormiga < ${money0(small)}`);
+  },
+  bac: async (v) => {
+    const url = v.bacUrl.trim();
+    const key = v.bacKey.trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return toast('La URL debe empezar con https://script.google.com/');
+    if (!key) return toast('Pega la clave secreta');
+    toast('Probando conexión…');
+    try {
+      await testConnection(url, key);
+    } catch (e) {
+      return alert(`No se pudo conectar: ${e.message}`);
+    }
+    await setSetting('bacUrl', url);
+    await setSetting('bacKey', key);
+    toast('¡Conectado con BAC! ✓');
+    refreshInbox(true);
   },
 });
 
@@ -97,6 +129,18 @@ document.addEventListener('change', async (e) => {
 
 on({
   exportBackup,
+  bacDisconnect: async () => {
+    if (!confirm('¿Desconectar las alertas de BAC? El script de Google sigue instalado; puedes volver a conectarlo cuando quieras.')) return;
+    await setSetting('bacUrl', '');
+    await setSetting('bacKey', '');
+    toast('Desconectado');
+  },
+  bacForget: async () => {
+    if (!confirm('¿Olvidar a qué cuenta pertenece cada tarjeta y la categoría de cada comercio?')) return;
+    await setSetting('cardMap', {});
+    await setSetting('merchantRules', {});
+    toast('Listo');
+  },
   toggleLaunch: async () => {
     const next = data.settings.launchQuickAdd === false;
     await setSetting('launchQuickAdd', next);

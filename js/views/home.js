@@ -9,6 +9,18 @@ import { currentMonth, monthLabel, shortDate, today, diffDays, dayLabel } from '
 import { esc } from '../ui.js';
 import { txRow, topSegments, legend, progress, statTrio } from '../components.js';
 import { donut } from '../charts.js';
+import { inbox, bacConfigured } from '../bac.js';
+
+function inboxBanner() {
+  if (!bacConfigured()) return '';
+  const n = inbox.items.length;
+  if (n) {
+    return `<a class="card banner inbox-banner" href="#/bandeja"><b>📬 ${n} ${n === 1 ? 'movimiento' : 'movimientos'} de BAC por confirmar</b>
+      <span>Llegaron por correo. Toca para revisarlos.</span></a>`;
+  }
+  if (inbox.error) return `<a class="card banner warn" href="#/bandeja"><b>No se pudo revisar BAC</b><span>${esc(inbox.error)}</span></a>`;
+  return '';
+}
 
 export function render() {
   const mk = currentMonth();
@@ -25,6 +37,8 @@ export function render() {
 
   return `
   <header class="top"><div><div class="eyebrow">${monthLabel(mk)}</div><h1>Mis finanzas</h1></div></header>
+
+  ${inboxBanner()}
 
   ${fresh ? `<a class="card banner" href="#/cuentas">
       <b>Empieza aquí 👋</b>
