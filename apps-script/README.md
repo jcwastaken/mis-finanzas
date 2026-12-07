@@ -36,7 +36,10 @@ Toma unos 10 minutos y se hace una sola vez. Mejor hacerlo **en la computadora**
 3. Configura:
    - **Ejecutar como:** Yo
    - **Quién tiene acceso:** Cualquier persona
-4. **Implementar** y copia la **URL de la aplicación web** (termina en `/exec`).
+4. **Implementar** y copia la **URL de la aplicación web**. Debe verse así: `https://script.google.com/macros/s/AKfy…/exec`.
+
+> ⚠️ **No** es la dirección que ves arriba en el navegador mientras editas (`…/home/projects/…/edit`): esa es la del editor.
+> Si la perdiste: **Implementar → Gestionar implementaciones** y cópiala de ahí.
 
 > "Cualquier persona" es necesario para que la app del iPhone pueda consultarlo sin pedirte iniciar sesión.
 > Aun así, sin tu **clave secreta** el script no entrega ningún dato.

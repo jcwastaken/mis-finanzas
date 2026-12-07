@@ -74,6 +74,14 @@ onForm({
     const url = v.bacUrl.trim();
     const key = v.bacKey.trim();
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return toast('La URL debe empezar con https://script.google.com/');
+    if (/\/home\/projects\/|\/edit\b|\/d\/[^/]+\/edit/.test(url)) {
+      return alert('Esa es la dirección del EDITOR del script, no la de la aplicación web.\n\n'
+        + 'En el editor ve a Implementar → Gestionar implementaciones y copia la "URL de la aplicación web" (termina en /exec).\n\n'
+        + 'Si no aparece ninguna, crea una: Implementar → Nueva implementación → Aplicación web, con "Quién tiene acceso: Cualquier persona".');
+    }
+    if (/\/dev(\?|$)/.test(url)) {
+      return alert('Esa es la URL de prueba (/dev). Usa la de la implementación, que termina en /exec: Implementar → Gestionar implementaciones.');
+    }
     if (!key) return toast('Pega la clave secreta');
     toast('Probando conexión…');
     try {

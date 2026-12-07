@@ -18,7 +18,9 @@ async function call(params, { url = data.settings.bacUrl, key = data.settings.ba
   try {
     res = await fetch(u.toString(), { redirect: 'follow', cache: 'no-store' });
   } catch {
-    throw new Error('Sin conexión con Google');
+    throw new Error(navigator.onLine === false
+      ? 'Sin conexión a internet'
+      : 'Google no respondió. Revisa que la URL termine en /exec y que el acceso de la implementación sea "Cualquier persona"');
   }
   if (!res.ok) throw new Error(`Google respondió ${res.status}`);
   let j;
