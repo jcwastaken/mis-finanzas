@@ -1,0 +1,98 @@
+// Ajustes: tipo de cambio, umbral de gastos hormiga, respaldo y borrado.
+import { data, setSetting, exportData, importData, resetAll } from '../store.js';
+import { money0 } from '../format.js';
+import { today, shortDate } from '../dates.js';
+import { on, onForm, toast } from '../ui.js';
+import { subHeader } from '../components.js';
+
+export function render() {
+  const lb = data.settings.lastBackup;
+  return `${subHeader('Ajustes')}
+    <form data-form="settings" class="card form">
+      <h2>Preferencias</h2>
+      <label>Tipo de cambio: lempiras por 1 dólar<input name="usdRate" type="number" step="0.0001" min="1" inputmode="decimal" value="${data.settings.usdRate}"></label>
+      <label>Un "gasto hormiga" es menor a (L)<input name="smallExpense" type="number" step="1" min="1" inputmode="decimal" value="${data.settings.smallExpense}"></label>
+      <button class="btn primary">Guardar</button>
+    </form>
+
+    <section class="card form">
+      <h2>Respaldo</h2>
+      <p class="muted small">Por ahora tus datos se guardan solo en este dispositivo. Descarga una copia cada cierto tiempo
+        (en iPhone: guárdala en <b>Archivos</b> o en iCloud Drive).
+        ${lb ? `Último respaldo: <b>${shortDate(lb.slice(0, 10))}</b>.` : 'Aún no has hecho ningún respaldo.'}</p>
+      <button class="btn primary" data-action="exportBackup">Descargar respaldo</button>
+      <label class="btn file-btn">Restaurar desde un respaldo<input type="file" id="import-file" accept="application/json,.json"></label>
+    </section>
+
+    <section class="card form">
+      <h2>Instalar en el iPhone</h2>
+      <p class="muted small">Abre la app en <b>Safari</b> → botón <b>Compartir</b> (cuadro con flecha) → <b>Agregar a pantalla de inicio</b>.
+        Así abre a pantalla completa, como una app normal, y funciona sin internet.</p>
+    </section>
+
+    <section class="card form">
+      <h2>Zona de peligro</h2>
+      <p class="muted small">${data.transactions.length} movimientos guardados.</p>
+      <button class="btn danger" data-action="resetAll">Borrar todos mis datos</button>
+    </section>`;
+}
+
+onForm({
+  settings: async (v) => {
+    const rate = Number(v.usdRate);
+    const small = Number(v.smallExpense);
+    if (rate > 0) await setSetting('usdRate', rate);
+    if (small > 0) await setSetting('smallExpense', small);
+    toast(`Guardado · gastos hormiga < ${money0(small)}`);
+  },
+});
+
+async function exportBackup() {
+  const json = JSON.stringify(exportData(), null, 1);
+  const name = `mis-finanzas-${today()}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  const touch = matchMedia('(pointer: coarse)').matches;
+  try {
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Respaldo Mis Finanzas' });
+    } else {
+      const url = URL.createObjectURL(file);
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+    await setSetting('lastBackup', new Date().toISOString());
+    toast('Respaldo listo');
+  } catch (err) {
+    if (err?.name !== 'AbortError') toast('No se pudo crear el respaldo');
+  }
+}
+
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'import-file') return;
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    const n = obj?.transactions?.length ?? 0;
+    if (!confirm(`Esto reemplaza TODOS los datos actuales con el respaldo (${n} movimientos). ¿Continuar?`)) return;
+    await importData(obj);
+    toast('Respaldo restaurado');
+  } catch (err) {
+    alert(err.message || 'No se pudo leer el archivo.');
+  }
+});
+
+on({
+  exportBackup,
+  resetAll: async () => {
+    if (!confirm('¿Borrar TODOS tus datos? Esto no se puede deshacer. Haz un respaldo antes si lo necesitas.')) return;
+    if (!confirm('¿Seguro? Se borrarán cuentas, movimientos, pagos fijos y la lista de compras.')) return;
+    await resetAll();
+    location.hash = '#/';
+    toast('Datos borrados');
+  },
+});

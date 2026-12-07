@@ -1,0 +1,5 @@
+# Respaldos con tus datos personales: nunca subirlos a GitHub
+*.json
+!manifest.webmanifest
+mis-finanzas-*.json
+.claude/
