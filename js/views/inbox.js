@@ -21,8 +21,10 @@ export function render() {
   if (!inbox.items.length) {
     return `${head}${err}<p class="empty">${inbox.loading ? 'Revisando tus correos de BAC…' : '🎉 Todo al día. Cuando BAC te mande una alerta, aparecerá aquí.'}</p>`;
   }
+  const ready = readyItems().length;
   return `${head}${err}
     <p class="muted small intro">Toca un movimiento para revisarlo. Los que ya tienen ✓ se confirman de un toque: la app recuerda la categoría que eliges para cada comercio.</p>
+    ${ready >= 2 ? `<button class="btn block primary" data-action="inboxConfirmAll">✓ Confirmar los ${ready} que ya están listos</button>` : ''}
     ${inbox.items.map(itemCard).join('')}`;
 }
 
@@ -55,8 +57,16 @@ function itemCard(item) {
 }
 
 const find = (id) => inbox.items.find((i) => i.id === id);
+// Listos = la app ya sabe cuenta y categoría, y no parecen duplicados de algo anotado a mano.
+const readyItems = () => inbox.items.filter((i) => isComplete(suggestion(i)) && !possibleDuplicate(i));
 
 on({
+  inboxConfirmAll: async () => {
+    const list = readyItems();
+    if (!list.length || !confirm(`¿Confirmar ${list.length} movimientos con la cuenta y categoría sugeridas?`)) return;
+    for (const item of list) await quickConfirm(item);
+    toast(`${list.length} confirmados ✓`);
+  },
   inboxRefresh: () => refreshInbox(true),
   inboxOpen: ({ id }) => {
     const item = find(id);

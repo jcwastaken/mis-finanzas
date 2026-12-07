@@ -54,6 +54,13 @@ Listo. Desde ese momento, cada alerta nueva de BAC aparecerá en el inicio como 
 - La primera vez que aparezca cada tarjeta, la app te pregunta de qué cuenta es; luego lo recuerda.
 - Cuando eliges la categoría de un comercio, la próxima vez ya viene sugerida y puedes confirmar de un toque.
 
+## Opcional: traer las alertas desde el 1 de diciembre
+
+1. Pega en el editor la versión más reciente de [`Code.gs`](Code.gs) y guarda (**Ctrl + S**). No hace falta volver a implementar.
+2. Elige la función **`importarDesdeDiciembre`** → **▶ Ejecutar**. El registro dirá cuántos movimientos importó.
+3. En la app, toca **↻ Revisar** en *Por confirmar* y confírmalos o descártalos.
+4. Importante: al final ve a **Más → Cuentas** y vuelve a escribir el **saldo real** de tu débito y la **deuda real** de la tarjeta (los que ves en la app de BAC). La app recalcula todo para que cuadre.
+
 ## Opcional: comprobar que lee bien tus correos
 
 En el editor elige la función **`probarLectura`** → **▶ Ejecutar**. En el registro verás cómo se interpretan tus últimas alertas (no guarda nada).

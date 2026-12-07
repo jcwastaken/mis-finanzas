@@ -46,6 +46,23 @@ function configurar() {
   Logger.log('Desde ahora se leerán las alertas de BAC que lleguen nuevas.');
 }
 
+/**
+ * Opcional: trae también las alertas desde el 1 de diciembre de 2026 a "Por confirmar".
+ * Ejecútala una vez. No repite las que ya estén en la hoja.
+ * Después, en la app, vuelve a escribir tus saldos reales en Más → Cuentas para que todo cuadre.
+ */
+function importarDesdeDiciembre() {
+  importarDesde('2026-12-01');
+}
+
+/** Igual que la anterior, pero con cualquier fecha 'AAAA-MM-DD' (para usarla desde otra función). */
+function importarDesde(fecha) {
+  const p = String(fecha).split('-').map(Number);
+  const desde = new Date(p[0], p[1] - 1, p[2]).getTime();
+  const n = procesarCorreos({ consulta: 'after:' + p[0] + '/' + pad2(p[1]) + '/' + pad2(p[2]), desde: desde, maximo: 500 });
+  Logger.log('📥 Importados ' + n + ' movimientos desde ' + fecha + '. Ábrelos en la app, en "Por confirmar".');
+}
+
 /** Opcional: muestra cómo se leen tus últimos correos de BAC, sin guardar nada. */
 function probarLectura() {
   const hilos = GmailApp.search('from:(' + REMITENTES.join(' OR ') + ') newer_than:30d', 0, 10);
@@ -56,15 +73,16 @@ function probarLectura() {
 
 // ===================== Lectura de correos =====================
 
-function procesarCorreos() {
+function procesarCorreos(opciones) {
+  const o = (opciones && typeof opciones === 'object' && opciones.consulta) ? opciones : {};
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return 0;
   try {
-    const desde = Number(PropertiesService.getScriptProperties().getProperty('DESDE') || 0);
+    const desde = o.desde !== undefined ? o.desde : Number(PropertiesService.getScriptProperties().getProperty('DESDE') || 0);
     const sh = hoja();
     const n = sh.getLastRow();
-    const existentes = new Set(n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map((r) => String(r[0])) : []);
-    const hilos = GmailApp.search('from:(' + REMITENTES.join(' OR ') + ') newer_than:7d', 0, 100);
+    const existentes = new Set(n > 1 ? sh.getRange(2, 1, n - 1, 1).getDisplayValues().map((r) => String(r[0])) : []);
+    const hilos = GmailApp.search('from:(' + REMITENTES.join(' OR ') + ') ' + (o.consulta || 'newer_than:7d'), 0, o.maximo || 100);
     const filas = [];
     const ahora = new Date().toISOString();
     hilos.forEach((h) => h.getMessages().forEach((m) => {

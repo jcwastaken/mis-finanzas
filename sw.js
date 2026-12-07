@@ -1,7 +1,7 @@
 // Service worker: permite que la app abra sin internet.
 // Estrategia: intenta la red primero (para recibir cambios) y si no hay conexión usa la copia guardada.
 // Si cambias archivos de la app, sube el número de versión para limpiar la copia vieja.
-const CACHE = 'finanzas-v5';
+const CACHE = 'finanzas-v6';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/dates.js', './js/format.js', './js/calc.js',
