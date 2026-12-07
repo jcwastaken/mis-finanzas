@@ -61,6 +61,20 @@ Listo. Desde ese momento, cada alerta nueva de BAC aparecerá en el inicio como 
 3. En la app, toca **↻ Revisar** en *Por confirmar* y confírmalos o descártalos.
 4. Importante: al final ve a **Más → Cuentas** y vuelve a escribir el **saldo real** de tu débito y la **deuda real** de la tarjeta (los que ves en la app de BAC). La app recalcula todo para que cuadre.
 
+## Opcional: sincronizar teléfono y computadora
+
+El mismo script guarda una copia de tus datos en la hoja (pestaña **Datos**) y la comparte entre tus dispositivos.
+
+1. **Actualiza el script:** pega la versión más reciente de [`Code.gs`](Code.gs), guarda (**Ctrl + S**) y ve a
+   **Implementar → Gestionar implementaciones → ✏️ Editar → Versión: Nueva versión → Implementar**.
+   (Este paso sí hace falta: la sincronización usa una parte nueva de la aplicación web. La URL no cambia.)
+2. **En el iPhone primero** (el que tiene tus datos): **Más → Ajustes → Sincronizar este dispositivo**. Sube todo a la nube.
+3. **En la computadora:** en **Ajustes → Conexión con BAC** pega la **misma URL y clave**, y activa **Sincronizar este dispositivo**.
+   Descarga los datos del iPhone (si la computadora ya tenía movimientos, te pregunta antes de reemplazarlos).
+
+Desde ahí, cada cambio se envía solo a los pocos segundos, y cada dispositivo recibe lo nuevo al abrir la app.
+Si editas lo mismo en los dos, gana el cambio más reciente.
+
 ## Opcional: comprobar que lee bien tus correos
 
 En el editor elige la función **`probarLectura`** → **▶ Ejecutar**. En el registro verás cómo se interpretan tus últimas alertas (no guarda nada).

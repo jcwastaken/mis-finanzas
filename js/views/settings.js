@@ -4,7 +4,39 @@ import { money0 } from '../format.js';
 import { today, shortDate } from '../dates.js';
 import { on, onForm, toast, esc } from '../ui.js';
 import { subHeader } from '../components.js';
-import { testConnection, refreshInbox } from '../bac.js';
+import { testConnection, refreshInbox, bacConfigured } from '../bac.js';
+import { syncState, syncNow, syncEnabled } from '../sync.js';
+
+function ago(iso) {
+  if (!iso) return 'nunca';
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return 'hace un momento';
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  return shortDate(iso.slice(0, 10));
+}
+
+function syncSection() {
+  if (!bacConfigured()) {
+    return `<section class="card form"><h2>🔄 Sincronizar teléfono y computadora</h2>
+      <p class="muted small">Usa el mismo script de Google. Primero completa la <b>Conexión con BAC</b> de arriba.</p></section>`;
+  }
+  const on = syncEnabled();
+  const status = syncState.running ? 'Sincronizando…'
+    : syncState.error ? `<span class="neg">⚠️ ${esc(syncState.error)}</span>`
+    : on ? `✓ Última sincronización: ${ago(data.settings.lastSync)}` : 'Apagada en este dispositivo.';
+  return `<section class="card form">
+    <h2>🔄 Sincronizar teléfono y computadora</h2>
+    <button class="row" data-action="toggleSync">
+      <span class="row-main"><b>Sincronizar este dispositivo</b>
+        <span class="muted small">Tus datos se guardan también en tu hoja de Google y se ven igual en todos tus dispositivos. Sirve además como respaldo automático.</span></span>
+      <span class="switch ${on ? 'on' : ''}" aria-hidden="true"></span>
+    </button>
+    <p class="small muted">${status}</p>
+    ${on ? `<button type="button" class="btn" data-action="syncNow" ${syncState.running ? 'disabled' : ''}>Sincronizar ahora</button>` : ''}
+  </section>`;
+}
 
 export function render() {
   const lb = data.settings.lastBackup;
@@ -40,9 +72,11 @@ export function render() {
             <button type="button" class="link" data-action="bacForget">Olvidar</button></p>` : ''}
     </form>
 
+    ${syncSection()}
+
     <section class="card form">
       <h2>Respaldo</h2>
-      <p class="muted small">Por ahora tus datos se guardan solo en este dispositivo. Descarga una copia cada cierto tiempo
+      <p class="muted small">${syncEnabled() ? 'Tus datos ya se respaldan en tu hoja de Google al sincronizar. Igual puedes descargar una copia' : 'Por ahora tus datos se guardan solo en este dispositivo. Descarga una copia cada cierto tiempo'}
         (en iPhone: guárdala en <b>Archivos</b> o en iCloud Drive).
         ${lb ? `Último respaldo: <b>${shortDate(lb.slice(0, 10))}</b>.` : 'Aún no has hecho ningún respaldo.'}</p>
       <button class="btn primary" data-action="exportBackup">Descargar respaldo</button>
@@ -149,6 +183,20 @@ on({
     await setSetting('merchantRules', {});
     toast('Listo');
   },
+  toggleSync: async () => {
+    if (syncEnabled()) {
+      if (!confirm('¿Apagar la sincronización en este dispositivo? Tus datos se quedan aquí y en la nube.')) return;
+      await setSetting('syncEnabled', false);
+      return toast('Sincronización apagada');
+    }
+    await setSetting('syncEnabled', true);
+    await syncNow({ firstTime: true });
+    toast(syncState.error ? 'No se pudo sincronizar' : 'Sincronizado ✓');
+  },
+  syncNow: async () => {
+    await syncNow();
+    toast(syncState.error ? 'No se pudo sincronizar' : 'Sincronizado ✓');
+  },
   toggleLaunch: async () => {
     const next = data.settings.launchQuickAdd === false;
     await setSetting('launchQuickAdd', next);
@@ -156,7 +204,8 @@ on({
   },
   resetAll: async () => {
     if (!confirm('¿Borrar TODOS tus datos? Esto no se puede deshacer. Haz un respaldo antes si lo necesitas.')) return;
-    if (!confirm('¿Seguro? Se borrarán cuentas, movimientos, pagos fijos y la lista de compras.')) return;
+    if (!confirm('¿Seguro? Se borrarán cuentas, movimientos, pagos fijos y la lista de compras de ESTE dispositivo.'
+      + (syncEnabled() ? '\n\nOjo: tienes la sincronización activa. Si la vuelves a activar, tus datos regresarán desde la nube.' : ''))) return;
     await resetAll();
     location.hash = '#/';
     toast('Datos borrados');

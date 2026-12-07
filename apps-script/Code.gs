@@ -203,6 +203,98 @@ function retiro(t, fechaCorreo) {
   };
 }
 
+// ===================== Sincronización entre dispositivos =====================
+// Cada registro de la app (movimiento, cuenta, categoría…) se guarda como una fila en la hoja "Datos".
+// Gana la versión más reciente (updatedAt). "rev" es un contador del servidor para saber qué es nuevo.
+
+const VERSION = 2;
+const HOJA_DATOS = 'Datos';
+const COLS_DATOS = ['store', 'id', 'updatedAt', 'deleted', 'rev', 'json'];
+
+function hojaDatos() {
+  const id = PropertiesService.getScriptProperties().getProperty('HOJA_ID');
+  if (!id) throw new Error('Falta ejecutar configurar()');
+  const ss = SpreadsheetApp.openById(id);
+  let sh = ss.getSheetByName(HOJA_DATOS);
+  if (!sh) {
+    sh = ss.insertSheet(HOJA_DATOS);
+    sh.getRange('A:F').setNumberFormat('@'); // todo como texto, para que Sheets no convierta fechas
+    sh.getRange(1, 1, 1, COLS_DATOS.length).setValues([COLS_DATOS]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function infoDatos() {
+  const sh = hojaDatos();
+  const n = sh.getLastRow();
+  if (n < 2) return { count: 0, transactions: 0 };
+  const filas = sh.getRange(2, 1, n - 1, 4).getValues();
+  const vivos = filas.filter((r) => String(r[3]) !== '1');
+  return { count: vivos.length, transactions: vivos.filter((r) => r[0] === 'transactions').length };
+}
+
+/** b = { since: número, changes: [{ store, id, updatedAt, deleted, data }] } */
+function sincronizar(b) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const sh = hojaDatos();
+    const n = sh.getLastRow();
+    const filas = n > 1 ? sh.getRange(2, 1, n - 1, COLS_DATOS.length).getValues().map((r) => r.map(String)) : [];
+    const idx = new Map(filas.map((r, i) => [r[0] + ':' + r[1], i]));
+    const rev = Math.max(Date.now(), Number(props.getProperty('REV') || 0) + 1);
+    const nuevas = [];
+    let cambiadas = false;
+
+    (b.changes || []).forEach((c) => {
+      if (!c || !c.store || !c.id) return;
+      const k = c.store + ':' + c.id;
+      const fila = [String(c.store), String(c.id), String(c.updatedAt || ''), c.deleted ? '1' : '0', String(rev), c.deleted ? '' : JSON.stringify(c.data)];
+      if (idx.has(k)) {
+        const i = idx.get(k);
+        if (i >= filas.length) { // ya venía en este mismo envío
+          const j = i - filas.length;
+          if (nuevas[j][2] < fila[2]) nuevas[j] = fila;
+        } else if (filas[i][2] < fila[2]) {
+          filas[i] = fila;
+          cambiadas = true;
+        }
+      } else {
+        idx.set(k, filas.length + nuevas.length);
+        nuevas.push(fila);
+      }
+    });
+
+    if (cambiadas) sh.getRange(2, 1, filas.length, COLS_DATOS.length).setValues(filas);
+    if (nuevas.length) sh.getRange(sh.getLastRow() + 1, 1, nuevas.length, COLS_DATOS.length).setValues(nuevas);
+    props.setProperty('REV', String(rev));
+
+    const since = Number(b.since || 0);
+    const records = filas.concat(nuevas)
+      .filter((r) => Number(r[4]) > since)
+      .map((r) => ({ store: r[0], id: r[1], updatedAt: r[2], deleted: r[3] === '1', data: r[5] ? JSON.parse(r[5]) : null }));
+    return { rev: rev, records: records };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doPost(e) {
+  let b;
+  try { b = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: 'Solicitud inválida' }); }
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('CLAVE')) return json({ ok: false, error: 'Falta ejecutar configurar() en el script' });
+  if (b.key !== props.getProperty('CLAVE')) return json({ ok: false, error: 'clave' });
+  try {
+    if (b.action === 'sync') return json(Object.assign({ ok: true }, sincronizar(b)));
+    return json({ ok: false, error: 'Acción desconocida' });
+  } catch (err) {
+    return json({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
 // ===================== API para la app =====================
 
 function doGet(e) {
@@ -212,7 +304,8 @@ function doGet(e) {
   if (p.key !== props.getProperty('CLAVE')) return json({ ok: false, error: 'clave' });
   try {
     const action = p.action || 'pending';
-    if (action === 'ping') return json({ ok: true, version: 1 });
+    if (action === 'ping') return json({ ok: true, version: VERSION });
+    if (action === 'syncInfo') return json(Object.assign({ ok: true, version: VERSION }, infoDatos()));
     if (action === 'pending') {
       procesarCorreos();
       return json({ ok: true, items: pendientes() });

@@ -14,6 +14,7 @@ import * as shopping from './views/shopping.js';
 import * as settings from './views/settings.js';
 import * as inboxView from './views/inbox.js';
 import { refreshInbox } from './bac.js';
+import { initSync } from './sync.js';
 
 const routes = {
   '': home, movimientos: movements, analisis: analysis, mas: more,
@@ -78,6 +79,7 @@ async function start() {
   // Revisar alertas de BAC al abrir y cada vez que la app vuelve a primer plano.
   refreshInbox(true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshInbox(); });
+  initSync();
 
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

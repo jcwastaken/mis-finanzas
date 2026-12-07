@@ -34,12 +34,99 @@ export async function save(store, obj) {
 export async function remove(store, id) {
   await db.del(store, id);
   data[store] = data[store].filter((x) => x.id !== id);
+  // Se recuerda el borrado para que la sincronización lo borre también en los otros dispositivos.
+  const tomb = { ...(data.settings.tombstones || {}), [`${store}:${id}`]: new Date().toISOString() };
+  await db.put('settings', { key: 'tombstones', value: tomb });
+  data.settings.tombstones = tomb;
   emit();
 }
+
+// Ajustes que se comparten entre dispositivos (los demás, como la conexión, son de cada dispositivo).
+export const SHARED_SETTINGS = ['usdRate', 'smallExpense', 'cardMap', 'merchantRules'];
 
 export async function setSetting(key, value) {
   await db.put('settings', { key, value });
   data.settings[key] = value;
+  if (SHARED_SETTINGS.includes(key)) {
+    const now = new Date().toISOString();
+    await db.put('settings', { key: 'sharedUpdatedAt', value: now });
+    data.settings.sharedUpdatedAt = now;
+  }
+  emit();
+}
+
+// ---------- Sincronización ----------
+
+// Todo lo que este dispositivo cambió después de `since` (texto ISO), listo para enviar.
+export function localChanges(since = '') {
+  const out = [];
+  for (const store of STORES) {
+    for (const obj of data[store]) {
+      if (!since || (obj.updatedAt || '') > since) out.push({ store, id: obj.id, updatedAt: obj.updatedAt || '', deleted: false, data: obj });
+    }
+  }
+  for (const [k, at] of Object.entries(data.settings.tombstones || {})) {
+    if (!since || at > since) {
+      const [store, id] = k.split(':');
+      out.push({ store, id, updatedAt: at, deleted: true, data: null });
+    }
+  }
+  const sharedAt = data.settings.sharedUpdatedAt || '1970-01-01T00:00:00.000Z';
+  if (!since || sharedAt > since) {
+    out.push({ store: 'settings', id: 'shared', updatedAt: sharedAt, deleted: false,
+      data: Object.fromEntries(SHARED_SETTINGS.map((k) => [k, data.settings[k]])) });
+  }
+  return out;
+}
+
+// Aplica registros que vienen de la nube. Gana el más reciente.
+export async function applyRemote(records) {
+  let changed = false;
+  for (const r of records) {
+    if (r.store === 'settings') {
+      if (r.id === 'shared' && r.data && (r.updatedAt || '') > (data.settings.sharedUpdatedAt || '')) {
+        for (const k of SHARED_SETTINGS) {
+          if (r.data[k] === undefined) continue;
+          await db.put('settings', { key: k, value: r.data[k] });
+          data.settings[k] = r.data[k];
+        }
+        await db.put('settings', { key: 'sharedUpdatedAt', value: r.updatedAt });
+        data.settings.sharedUpdatedAt = r.updatedAt;
+        changed = true;
+      }
+      continue;
+    }
+    if (!STORES.includes(r.store)) continue;
+    const arr = data[r.store];
+    const i = arr.findIndex((x) => x.id === r.id);
+    const local = i >= 0 ? arr[i] : null;
+    if (r.deleted) {
+      if (local && (local.updatedAt || '') <= r.updatedAt) {
+        await db.del(r.store, r.id);
+        data[r.store] = arr.filter((x) => x.id !== r.id);
+        changed = true;
+      }
+    } else if (r.data && (!local || (local.updatedAt || '') < (r.updatedAt || ''))) {
+      await db.put(r.store, r.data);
+      if (i >= 0) arr[i] = r.data; else arr.push(r.data);
+      changed = true;
+    }
+  }
+  if (changed) emit();
+  return changed;
+}
+
+// Reemplaza los datos de este dispositivo por los de la nube (primera sincronización de un dispositivo nuevo).
+export async function replaceWithRemote(records) {
+  for (const s of STORES) {
+    for (const obj of data[s]) await db.del(s, obj.id);
+    data[s] = [];
+  }
+  await db.put('settings', { key: 'tombstones', value: {} });
+  data.settings.tombstones = {};
+  await db.put('settings', { key: 'sharedUpdatedAt', value: '' });
+  data.settings.sharedUpdatedAt = '';
+  await applyRemote(records);
   emit();
 }
 
