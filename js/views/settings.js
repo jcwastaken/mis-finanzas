@@ -15,6 +15,15 @@ export function render() {
       <button class="btn primary">Guardar</button>
     </form>
 
+    <section class="card">
+      <button class="row" data-action="toggleLaunch">
+        <span class="row-icon">⚡</span>
+        <span class="row-main"><b>Abrir directo en "registrar"</b>
+          <span class="muted small">Al abrir la app desde su ícono, aparece de una vez el teclado para anotar un gasto.</span></span>
+        <span class="switch ${data.settings.launchQuickAdd !== false ? 'on' : ''}" aria-hidden="true"></span>
+      </button>
+    </section>
+
     <section class="card form">
       <h2>Respaldo</h2>
       <p class="muted small">Por ahora tus datos se guardan solo en este dispositivo. Descarga una copia cada cierto tiempo
@@ -88,6 +97,11 @@ document.addEventListener('change', async (e) => {
 
 on({
   exportBackup,
+  toggleLaunch: async () => {
+    const next = data.settings.launchQuickAdd === false;
+    await setSetting('launchQuickAdd', next);
+    toast(next ? 'Abrirá directo en registrar' : 'Abrirá en el inicio');
+  },
   resetAll: async () => {
     if (!confirm('¿Borrar TODOS tus datos? Esto no se puede deshacer. Haz un respaldo antes si lo necesitas.')) return;
     if (!confirm('¿Seguro? Se borrarán cuentas, movimientos, pagos fijos y la lista de compras.')) return;

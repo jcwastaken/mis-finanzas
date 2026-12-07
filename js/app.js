@@ -67,6 +67,11 @@ async function start() {
   window.addEventListener('hashchange', render);
   render();
 
+  // Al abrir la app instalada desde su ícono, ir directo a registrar (se puede apagar en Ajustes).
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const atHome = location.hash === '' || location.hash === '#/';
+  if (installed && atHome && data.settings.launchQuickAdd !== false) openQuickAdd();
+
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

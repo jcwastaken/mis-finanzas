@@ -15,11 +15,12 @@ Luego abre <http://localhost:5173>.
 
 ## Ponerla en el iPhone
 
-El iPhone necesita abrirla desde una dirección `https://`. La forma gratis más simple es **GitHub Pages**:
+Está publicada en **https://jcwastaken.github.io/mis-finanzas/** (GitHub Pages, repositorio `jcwastaken/mis-finanzas`).
 
-1. Crea un repositorio en GitHub y sube esta carpeta.
-2. En el repositorio: *Settings → Pages → Deploy from a branch → main / root*.
-3. En el iPhone, abre la dirección que te da GitHub en **Safari** → *Compartir* → **Agregar a pantalla de inicio**.
+1. En el iPhone, abre esa dirección en **Safari** → *Compartir* → **Agregar a pantalla de inicio**.
+2. Abre la app **desde el ícono** y ahí escribe tus saldos. En iPhone, la app instalada guarda sus datos aparte de Safari.
+
+Para publicar cambios: sube el número de `CACHE` en `sw.js`, haz commit y `git push`. GitHub Pages se actualiza en ~1 minuto.
 
 > Importante: por ahora los datos viven **solo en el dispositivo** donde los registras. Usa *Más → Ajustes → Descargar respaldo* de vez en cuando.
 
