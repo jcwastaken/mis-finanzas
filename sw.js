@@ -1,7 +1,7 @@
 // Service worker: permite que la app abra sin internet.
 // Estrategia: intenta la red primero (para recibir cambios) y si no hay conexión usa la copia guardada.
 // Si cambias archivos de la app, sube el número de versión para limpiar la copia vieja.
-const CACHE = 'finanzas-v2';
+const CACHE = 'finanzas-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/dates.js', './js/format.js', './js/calc.js',
@@ -13,7 +13,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' })))));
   self.skipWaiting();
 });
 
@@ -32,7 +32,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    withTimeout(fetch(req), 3500)
+    // cache: 'no-cache' = siempre pregunta al servidor si hay versión nueva (GitHub Pages guarda copias 10 min).
+    withTimeout(fetch(req, { cache: 'no-cache' }), 3500)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
